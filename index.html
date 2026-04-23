@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>お寿司を食べよう</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      font-family: "Yu Gothic", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      background: linear-gradient(180deg, #dff6ff 0%, #f8fbff 100%);
+      color: #1f2937;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .app {
+      width: min(1280px, 96vw);
+      height: min(860px, 95vh);
+      background: #fff;
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.14);
+      position: relative;
+    }
+
+    .screen {
+      display: none;
+      width: 100%;
+      height: 100%;
+      padding: 24px;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    .title-screen,
+    .result-screen {
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 24px;
+      background:
+        radial-gradient(circle at 15% 20%, #fff1b8 0%, transparent 18%),
+        radial-gradient(circle at 85% 18%, #ffd3e2 0%, transparent 18%),
+        radial-gradient(circle at 30% 85%, #d7f8d8 0%, transparent 18%),
+        linear-gradient(180deg, #ffffff 0%, #eef8ff 100%);
+    }
+
+    .title-main {
+      font-size: clamp(44px, 6vw, 82px);
+      font-weight: 900;
+      color: #ef4444;
+      line-height: 1.15;
+      letter-spacing: 0.02em;
+    }
+
+    .subtitle {
+      font-size: clamp(19px, 2vw, 30px);
+      line-height: 1.7;
+      max-width: 920px;
+      color: #334155;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      justify-content: center;
+    }
+
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 18px 34px;
+      font-size: clamp(20px, 2vw, 28px);
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 10px 22px rgba(0,0,0,0.14);
+    }
+
+    button:hover { transform: translateY(-2px); }
+    button:active { transform: translateY(1px); }
+
+    .primary-btn {
+      background: linear-gradient(180deg, #ff7f7f 0%, #ef4444 100%);
+      color: #fff;
+    }
+
+    .secondary-btn {
+      background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 100%);
+      color: #fff;
+    }
+
+    .ghost-btn {
+      background: linear-gradient(180deg, #fde68a 0%, #f59e0b 100%);
+      color: #fff;
+    }
+
+    .game-screen {
+      flex-direction: column;
+      gap: 14px;
+      background: linear-gradient(180deg, #f8fdff 0%, #eef8ff 100%);
+    }
+
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hud-left {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .hud-right {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .hud-box {
+      background: #fff;
+      border-radius: 16px;
+      padding: 12px 18px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.09);
+      font-size: clamp(18px, 1.6vw, 26px);
+      font-weight: 800;
+    }
+
+    .status-text {
+      font-size: clamp(18px, 1.5vw, 24px);
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .game-back-btn {
+      padding: 14px 24px;
+      font-size: clamp(18px, 1.5vw, 24px);
+    }
+
+    .game-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #d7f5ff;
+      box-shadow: inset 0 0 0 3px rgba(255,255,255,0.8);
+    }
+
+    #video, #gameCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #000;
+    }
+
+    #video {
+      transform: scaleX(-1);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      background: rgba(255,255,255,0.8);
+      color: #0f172a;
+      font-weight: 800;
+      font-size: clamp(22px, 2vw, 30px);
+    }
+
+    .debug-box {
+      background: #fff;
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 5px 16px rgba(0,0,0,0.08);
+      font-size: clamp(14px, 1vw, 16px);
+      color: #475569;
+      min-height: 24px;
+      white-space: pre-wrap;
+    }
+
+    .result-label {
+      font-size: clamp(28px, 4vw, 52px);
+      font-weight: 900;
+      color: #1d4ed8;
+    }
+
+    .score-big {
+      font-size: clamp(66px, 11vw, 150px);
+      font-weight: 900;
+      line-height: 1;
+      color: #ef4444;
+      text-shadow: 0 6px 0 rgba(0,0,0,0.06);
+    }
+
+    @media (max-width: 900px) {
+      .app {
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+      }
+      .screen {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section id="titleScreen" class="screen title-screen active">
+      <div class="title-main">お寿司を食べよう</div>
+      <div class="subtitle">
+        左から流れてくるお寿司が口の位置に来たら<br>
+        口をパクッと開けて食べます。
+      </div>
+      <div class="btn-row">
+        <button id="bombOnBtn" class="primary-btn">爆弾あり</button>
+        <button id="bombOffBtn" class="secondary-btn">爆弾なし</button>
+      </div>
+    </section>
+
+    <section id="gameScreen" class="screen game-screen">
+      <div class="hud">
+        <div class="hud-left">
+          <div class="hud-box">スコア：<span id="scoreText">0</span></div>
+          <div class="hud-box">残り時間：<span id="timeText">30</span>秒</div>
+          <div class="hud-box">口の状態：<span id="mouthStateText">判定中</span></div>
+        </div>
+        <div class="hud-right">
+          <div class="status-text" id="statusText">準備中…</div>
+          <button id="gameBackBtn" class="ghost-btn game-back-btn">タイトルに戻る</button>
+        </div>
+      </div>
+
+      <div class="game-wrap">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="gameCanvas"></canvas>
+        <div id="loadingOverlay" class="overlay">カメラと顔認識を準備しています…</div>
+      </div>
+
+      <div class="debug-box" id="debugText">待機中</div>
+    </section>
+
+    <section id="resultScreen" class="screen result-screen">
+      <div class="result-label" id="resultTitle">ゲーム終了！</div>
+      <div class="score-big"><span id="finalScoreText">0</span></div>
+      <div class="status-text">ポイント</div>
+      <div class="btn-row">
+        <button id="retryBtn" class="primary-btn">もう1度遊ぶ</button>
+        <button id="backTitleBtn" class="secondary-btn">タイトルに戻る</button>
+      </div>
+    </section>
+  </div>
+
+  <script type="module">
+    import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/vision_bundle.mjs";
+
+    const titleScreen = document.getElementById("titleScreen");
+    const gameScreen = document.getElementById("gameScreen");
+    const resultScreen = document.getElementById("resultScreen");
+
+    const bombOnBtn = document.getElementById("bombOnBtn");
+    const bombOffBtn = document.getElementById("bombOffBtn");
+    const retryBtn = document.getElementById("retryBtn");
+    const backTitleBtn = document.getElementById("backTitleBtn");
+    const gameBackBtn = document.getElementById("gameBackBtn");
+
+    const scoreText = document.getElementById("scoreText");
+    const timeText = document.getElementById("timeText");
+    const mouthStateText = document.getElementById("mouthStateText");
+    const statusText = document.getElementById("statusText");
+    const finalScoreText = document.getElementById("finalScoreText");
+    const resultTitle = document.getElementById("resultTitle");
+    const loadingOverlay = document.getElementById("loadingOverlay");
+    const debugText = document.getElementById("debugText");
+
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const GAME_SECONDS = 30;
+    const SPAWN_INTERVAL_MS = 950;
+    const BOMB_RATE = 0.20;
+
+    const LM_UPPER = 13;
+    const LM_LOWER = 14;
+    const LM_LEFT = 61;
+    const LM_RIGHT = 291;
+
+    const SUSHI_LIST = [
+      { kind: "maguro", name: "まぐろ1貫" },
+      { kind: "salmon", name: "サーモン1貫" }
+    ];
+
+    const BOMB = { emoji: "💣", name: "黒爆弾" };
+
+    let bombMode = true;
+
+    let faceLandmarker = null;
+    let cameraStream = null;
+    let animationId = null;
+
+    let gameRunning = false;
+    let score = 0;
+    let gameStartTime = 0;
+    let lastSpawnTime = 0;
+    let lastDetectVideoTime = -1;
+
+    let objects = [];
+    let mouthOpen = false;
+    let prevMouthOpen = false;
+    let biteReady = false;
+    let mouthRect = null;
+    let lastFaceSeenAt = 0;
+
+    function log(message) {
+      debugText.textContent = message;
+      console.log(message);
+    }
+
+    function showScreen(screen) {
+      [titleScreen, gameScreen, resultScreen].forEach(s => s.classList.remove("active"));
+      screen.classList.add("active");
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+    window.addEventListener("resize", resizeCanvas);
+
+    function stopCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+      }
+      video.srcObject = null;
+    }
+
+    function leaveToTitle() {
+      gameRunning = false;
+      if (animationId) cancelAnimationFrame(animationId);
+      animationId = null;
+      stopCamera();
+      showScreen(titleScreen);
+    }
+
+    function resetGameState() {
+      score = 0;
+      gameStartTime = 0;
+      lastSpawnTime = 0;
+      lastDetectVideoTime = -1;
+      objects = [];
+      mouthOpen = false;
+      prevMouthOpen = false;
+      biteReady = false;
+      mouthRect = null;
+      lastFaceSeenAt = 0;
+
+      scoreText.textContent = "0";
+      timeText.textContent = String(GAME_SECONDS);
+      mouthStateText.textContent = "判定中";
+    }
+
+    async function setupFaceLandmarker() {
+      if (faceLandmarker) return;
+
+      log("顔認識モデルを読み込み中…");
+
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm"
+      );
+
+      faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+          delegate: "GPU"
+        },
+        runningMode: "VIDEO",
+        numFaces: 1,
+        minFaceDetectionConfidence: 0.5,
+        minFacePresenceConfidence: 0.5,
+        minTrackingConfidence: 0.5,
+        outputFaceBlendshapes: false,
+        outputFacialTransformationMatrixes: false
+      });
+
+      log("顔認識モデルの準備完了");
+    }
+
+    async function startCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error("カメラ機能が使えません。");
+      }
+
+      log("カメラを起動中…");
+
+      cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: "user",
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
+        audio: false
+      });
+
+      video.srcObject = cameraStream;
+      await video.play();
+
+      log("カメラ起動完了");
+    }
+
+    async function startGameWithMode(mode) {
+      bombMode = mode;
+      await startGame();
+    }
+
+    async function startGame() {
+      try {
+        showScreen(gameScreen);
+        loadingOverlay.style.display = "flex";
+        statusText.textContent = bombMode ? "爆弾ありモード" : "爆弾なしモード";
+        resizeCanvas();
+        resetGameState();
+
+        await setupFaceLandmarker();
+        await startCamera();
+
+        loadingOverlay.style.display = "none";
+        statusText.textContent = bombMode ? "爆弾ありモード" : "爆弾なしモード";
+        log("ゲーム開始");
+
+        gameRunning = true;
+        gameStartTime = performance.now();
+        lastSpawnTime = gameStartTime;
+
+        loop();
+      } catch (error) {
+        console.error(error);
+        loadingOverlay.style.display = "none";
+        statusText.textContent = "開始失敗";
+        log("エラー: " + error.message);
+        alert("開始できませんでした。\n\n" + error.message);
+      }
+    }
+
+    function endGame(reason = "timeup") {
+      gameRunning = false;
+      if (animationId) cancelAnimationFrame(animationId);
+      animationId = null;
+      stopCamera();
+
+      finalScoreText.textContent = String(score);
+      resultTitle.textContent = reason === "bomb"
+        ? "爆弾を食べてしまった！"
+        : "ゲーム終了！";
+
+      showScreen(resultScreen);
+    }
+
+    function getLaneY() {
+      const baseY = mouthRect ? mouthRect.y : canvas.height * 0.55;
+      const lane1 = baseY;
+      const lane2 = baseY + 45;
+      return Math.random() < 0.5 ? lane1 : lane2;
+    }
+
+    function getRandomSushi() {
+      return SUSHI_LIST[Math.floor(Math.random() * SUSHI_LIST.length)];
+    }
+
+    function spawnObject(now) {
+      const size = Math.max(72, Math.min(112, canvas.width * 0.082));
+      const overlapMode = bombMode && Math.random() < 0.22;
+
+      if (overlapMode) {
+        const y = getLaneY();
+        const sushiItem = getRandomSushi();
+
+        const sushiSpeed = canvas.width * (0.18 + Math.random() * 0.03);
+        const bombSpeed = canvas.width * (0.28 + Math.random() * 0.04);
+        const gap = 130 + Math.random() * 80;
+
+        objects.push({
+          id: crypto.randomUUID(),
+          type: "sushi",
+          kind: sushiItem.kind,
+          name: sushiItem.name,
+          x: -size,
+          y: y,
+          size,
+          speed: sushiSpeed,
+          eaten: false
+        });
+
+        objects.push({
+          id: crypto.randomUUID(),
+          type: "bomb",
+          emoji: BOMB.emoji,
+          name: BOMB.name,
+          x: -size - gap,
+          y: y,
+          size: size * 1.02,
+          speed: bombSpeed,
+          eaten: false
+        });
+
+        lastSpawnTime = now;
+        return;
+      }
+
+      const isBomb = bombMode && Math.random() < BOMB_RATE;
+      const y = getLaneY();
+
+      let item;
+      let speed;
+
+      if (isBomb) {
+        item = BOMB;
+        speed = canvas.width * (0.27 + Math.random() * 0.04);
+      } else {
+        item = getRandomSushi();
+        speed = canvas.width * (0.18 + Math.random() * 0.03);
+      }
+
+      objects.push({
+        id: crypto.randomUUID(),
+        type: isBomb ? "bomb" : "sushi",
+        kind: isBomb ? undefined : item.kind,
+        emoji: isBomb ? item.emoji : undefined,
+        name: item.name,
+        x: -size,
+        y,
+        size,
+        speed,
+        eaten: false
+      });
+
+      lastSpawnTime = now;
+    }
+
+    function updateFaceTracking() {
+      if (!faceLandmarker || video.readyState < 2) return;
+
+      const now = performance.now();
+      const currentVideoTime = video.currentTime;
+      if (currentVideoTime === lastDetectVideoTime) return;
+      lastDetectVideoTime = currentVideoTime;
+
+      const result = faceLandmarker.detectForVideo(video, now);
+      const faces = result.faceLandmarks;
+
+      if (!faces || faces.length === 0) {
+        mouthStateText.textContent = "顔なし";
+        statusText.textContent = "顔を中央に映してください";
+        return;
+      }
+
+      lastFaceSeenAt = now;
+      if (gameRunning) {
+        statusText.textContent = bombMode ? "爆弾ありモード" : "爆弾なしモード";
+      }
+
+      const lm = faces[0];
+
+      const upper = lm[LM_UPPER];
+      const lower = lm[LM_LOWER];
+      const left = lm[LM_LEFT];
+      const right = lm[LM_RIGHT];
+
+      const toX = x => (1 - x) * canvas.width;
+      const toY = y => y * canvas.height;
+
+      const upperX = toX(upper.x);
+      const upperY = toY(upper.y);
+      const lowerX = toX(lower.x);
+      const lowerY = toY(lower.y);
+      const leftX = toX(left.x);
+      const leftY = toY(left.y);
+      const rightX = toX(right.x);
+      const rightY = toY(right.y);
+
+      const mouthWidth = Math.hypot(rightX - leftX, rightY - leftY);
+      const mouthHeight = Math.hypot(lowerX - upperX, lowerY - upperY);
+      const openRatio = mouthHeight / Math.max(1, mouthWidth);
+
+      prevMouthOpen = mouthOpen;
+      mouthOpen = openRatio > 0.15;
+      mouthStateText.textContent = mouthOpen ? "開いている" : "閉じている";
+
+      mouthRect = {
+        x: (upperX + lowerX + leftX + rightX) / 4,
+        y: (upperY + lowerY + leftY + rightY) / 4,
+        w: mouthWidth * 1.55,
+        h: Math.max(mouthHeight * 4.2, 90)
+      };
+    }
+
+    function handleBite() {
+      if (!mouthRect) return;
+
+      if (!prevMouthOpen && mouthOpen) {
+        biteReady = true;
+      }
+
+      const biteTriggered = prevMouthOpen && !mouthOpen && biteReady;
+      if (!biteTriggered) return;
+
+      biteReady = false;
+
+      const hitObjects = [];
+
+      for (const obj of objects) {
+        if (obj.eaten) continue;
+
+        const hitX = Math.abs(obj.x - mouthRect.x) < (mouthRect.w * 0.62 + obj.size * 0.45);
+        const hitY = Math.abs(obj.y - mouthRect.y) < (mouthRect.h * 0.50 + obj.size * 0.45);
+
+        if (hitX && hitY) {
+          hitObjects.push(obj);
+        }
+      }
+
+      if (hitObjects.length === 0) return;
+
+      const hitBomb = hitObjects.find(obj => obj.type === "bomb");
+      if (hitBomb) {
+        hitObjects.forEach(obj => obj.eaten = true);
+        endGame("bomb");
+        return;
+      }
+
+      let nearestSushi = null;
+      for (const obj of hitObjects) {
+        if (obj.type !== "sushi") continue;
+
+        if (!nearestSushi) {
+          nearestSushi = obj;
+        } else {
+          const oldDist = Math.hypot(nearestSushi.x - mouthRect.x, nearestSushi.y - mouthRect.y);
+          const newDist = Math.hypot(obj.x - mouthRect.x, obj.y - mouthRect.y);
+          if (newDist < oldDist) nearestSushi = obj;
+        }
+      }
+
+      if (!nearestSushi) return;
+
+      nearestSushi.eaten = true;
+      score += 1;
+      scoreText.textContent = String(score);
+    }
+
+    function update(now) {
+      const elapsed = (now - gameStartTime) / 1000;
+      const remain = Math.max(0, Math.ceil(GAME_SECONDS - elapsed));
+      timeText.textContent = String(remain);
+
+      if (elapsed >= GAME_SECONDS) {
+        endGame("timeup");
+        return;
+      }
+
+      updateFaceTracking();
+
+      if (now - lastSpawnTime >= SPAWN_INTERVAL_MS) {
+        spawnObject(now);
+      }
+
+      const dt = 1 / 60;
+      for (const obj of objects) {
+        obj.x += obj.speed * dt;
+      }
+
+      objects = objects.filter(obj => !obj.eaten && obj.x < canvas.width + obj.size * 2);
+      handleBite();
+    }
+
+    function drawBomb(obj) {
+      ctx.save();
+      ctx.font = `${Math.floor(obj.size * 0.9)}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      ctx.fillStyle = "rgba(0,0,0,0.18)";
+      ctx.fillText(obj.emoji, obj.x + 4, obj.y + 4);
+
+      ctx.fillStyle = "#000";
+      ctx.fillText(obj.emoji, obj.x, obj.y);
+      ctx.restore();
+    }
+
+    function drawNigiriPiece(x, y, width, height, toppingColor, stripeColor = null) {
+      ctx.save();
+
+      ctx.fillStyle = "#fffdf7";
+      ctx.beginPath();
+      ctx.roundRect(x - width / 2, y - height / 2 + 8, width, height, 14);
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(0,0,0,0.08)";
+      ctx.beginPath();
+      ctx.roundRect(x - width / 2, y - height / 2 + 12, width, height, 14);
+      ctx.fill();
+
+      ctx.fillStyle = toppingColor;
+      ctx.beginPath();
+      ctx.roundRect(x - width / 2 + 2, y - height / 2 - 4, width - 4, height * 0.62, 12);
+      ctx.fill();
+
+      if (stripeColor) {
+        ctx.strokeStyle = stripeColor;
+        ctx.lineWidth = 2.5;
+        for (let i = -2; i <= 2; i++) {
+          ctx.beginPath();
+          ctx.moveTo(x + i * 8 - 6, y - height / 2 + 1);
+          ctx.lineTo(x + i * 8, y - height / 2 + height * 0.34);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawSushi(obj) {
+      const pieceW = obj.size * 0.82;
+      const pieceH = obj.size * 0.50;
+      const x = obj.x;
+      const y = obj.y;
+
+      ctx.save();
+      ctx.globalAlpha = 0.18;
+      drawNigiriPiece(x + 4, y + 4, pieceW, pieceH, "#999");
+      ctx.restore();
+
+      if (obj.kind === "maguro") {
+        drawNigiriPiece(x, y, pieceW, pieceH, "#d62839");
+      } else {
+        drawNigiriPiece(x, y, pieceW, pieceH, "#ff8c42", "#ffd2b5");
+      }
+    }
+
+    function drawObjects() {
+      for (const obj of objects) {
+        if (obj.type === "sushi") {
+          drawSushi(obj);
+        } else {
+          drawBomb(obj);
+        }
+      }
+    }
+
+    function drawCamera() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
+
+      ctx.fillStyle = "rgba(255,255,255,0.10)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function drawMouthGuide() {
+      if (!mouthRect) return;
+
+      ctx.save();
+      ctx.strokeStyle = mouthOpen ? "#22c55e" : "#ef4444";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      ctx.ellipse(mouthRect.x, mouthRect.y, mouthRect.w * 0.5, mouthRect.h * 0.4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const labelX = mouthRect.x;
+      const labelY = Math.max(40, mouthRect.y - mouthRect.h * 0.9);
+
+      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      ctx.fillRect(labelX - 110, labelY - 20, 220, 40);
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 24px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("ここで食べる！", labelX, labelY + 8);
+      ctx.restore();
+    }
+
+    function drawNoFaceWarning(now) {
+      if (now - lastFaceSeenAt < 1200) return;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      ctx.fillRect(20, 20, 380, 70);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 28px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("顔をカメラに映してください", 40, 64);
+      ctx.restore();
+    }
+
+    function draw(now) {
+      drawCamera();
+      drawObjects();
+      drawMouthGuide();
+      drawNoFaceWarning(now);
+    }
+
+    function loop(now = performance.now()) {
+      if (!gameRunning) return;
+
+      update(now);
+      if (!gameRunning) return;
+
+      draw(now);
+      animationId = requestAnimationFrame(loop);
+    }
+
+    bombOnBtn.addEventListener("click", () => startGameWithMode(true));
+    bombOffBtn.addEventListener("click", () => startGameWithMode(false));
+    retryBtn.addEventListener("click", startGame);
+    backTitleBtn.addEventListener("click", leaveToTitle);
+    gameBackBtn.addEventListener("click", leaveToTitle);
+
+    window.addEventListener("beforeunload", stopCamera);
+  </script>
+</body>
+</html>
